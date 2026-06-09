@@ -1,0 +1,38 @@
+name: Download and Upload File
+
+on:
+  workflow_dispatch:  # 手动触发
+  push:
+    branches:
+      - main  # 或你需要的触发分支
+
+jobs:
+  download-and-upload:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Download file
+      run: |
+        mkdir -p download
+        curl -L -o download/file.zip \
+          "https://gauss-componentotacostmanual-eu.allawnofs.com/remove-321c974e5931c5438d3cf3b7104102ac/component-ota/24/10/09/c6654c8a15d7487bb5a5c87708ad46af.zip"
+      
+    - name: Verify download
+      run: |
+        if [ -f download/file.zip ]; then
+          echo "✅ File downloaded successfully"
+          ls -lh download/file.zip
+        else
+          echo "❌ Download failed"
+          exit 1
+        fi
+
+    - name: Upload as artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: downloaded-file
+        path: download/file.zip
+        retention-days: 7  # 保留7天
