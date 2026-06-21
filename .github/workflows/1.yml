@@ -18,7 +18,7 @@ jobs:
       run: |
         mkdir -p download
         curl -L -o download/file.zip \
-          "https://gauss-componentotacostmanual-eu.allawnofs.com/remove-321c974e5931c5438d3cf3b7104102ac/component-ota/24/10/09/c6654c8a15d7487bb5a5c87708ad46af.zip"
+          "https://dl-pc-zb.drive.quark.cn/6igJ1RMP/5024250331/ce85f7f0f4eb4f1c8d1b3f46b69035a169d29bac/69d29bac499d4ef8d281417bb8aeba2a10387884?abt=9_1__&auth_key=1782094373-1357236-54280-75e6b97e73c478a9311a236411dd6c20&sp=100&token=5-7925b7320abcf4668c3144fd99859ae0-9-1-51200-6fd46caf179a43ac98b2c891121c8f51-0-0-0-0-1782040093514-474d5799a15314e6300701e5b5b4dbdb&ork=k181F9Hop253MVvS5497By9s5N7dOIjdOBe5LsQNt&ud=21-2-5-2-7-N-4-N-1-16-0-N-N-N-N&dfi=193&filename=%5Bwzw%E7%A7%BB%E6%A4%8D%5D%E8%90%BD%E5%B9%95%E6%9B%B2v1.6.zip"
       
     - name: Verify download
       run: |
