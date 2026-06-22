@@ -1,38 +1,84 @@
-name: Download and Upload File
+name: 直播备份
 
 on:
-  workflow_dispatch:  # 手动触发
-  push:
-    branches:
-      - main  # 或你需要的触发分支
+  # 手动触发
+  workflow_dispatch:
+    inputs:
+      live_url:
+        description: '直播m3u8地址'
+        required: true
+        default: 'https://bro23cdn.cretech.cn/152988_fvPrOnn8/index.m3u8'
+      backup_name:
+        description: '备份文件名（不含扩展名）'
+        required: false
+        default: 'live_backup'
+      release_tag:
+        description: 'Release标签（如：v1.0.0，留空自动生成）'
+        required: false
+        default: ''
 
 jobs:
-  download-and-upload:
+  backup:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # 允许创建Release
     
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
-
-    - name: Download file
-      run: |
-        mkdir -p download
-        curl -L -o download/file.zip \
-          "https://dl-pc-zb.drive.quark.cn/6igJ1RMP/5024250331/ce85f7f0f4eb4f1c8d1b3f46b69035a169d29bac/69d29bac499d4ef8d281417bb8aeba2a10387884?abt=9_1__&auth_key=1782094373-1357236-54280-75e6b97e73c478a9311a236411dd6c20&sp=100&token=5-7925b7320abcf4668c3144fd99859ae0-9-1-51200-6fd46caf179a43ac98b2c891121c8f51-0-0-0-0-1782040093514-474d5799a15314e6300701e5b5b4dbdb&ork=k181F9Hop253MVvS5497By9s5N7dOIjdOBe5LsQNt&ud=21-2-5-2-7-N-4-N-1-16-0-N-N-N-N&dfi=193&filename=%5Bwzw%E7%A7%BB%E6%A4%8D%5D%E8%90%BD%E5%B9%95%E6%9B%B2v1.6.zip"
+      - name: 检出代码
+        uses: actions/checkout@v4
       
-    - name: Verify download
-      run: |
-        if [ -f download/file.zip ]; then
-          echo "✅ File downloaded successfully"
-          ls -lh download/file.zip
-        else
-          echo "❌ Download failed"
-          exit 1
-        fi
-
-    - name: Upload as artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: downloaded-file
-        path: download/file.zip
-        retention-days: 7  # 保留7天
+      - name: 安装FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      
+      - name: 创建备份目录
+        run: mkdir -p backups
+      
+      - name: 下载直播流
+        id: download
+        run: |
+          BACKUP_NAME="${{ github.event.inputs.backup_name }}"
+          # 如果文件名包含时间戳，添加当前时间
+          TIMESTAMP=$(date '+%Y%m%d_%H%M%S')
+          FINAL_NAME="${BACKUP_NAME}_${TIMESTAMP}"
+          echo "final_name=$FINAL_NAME" >> $GITHUB_OUTPUT
+          
+          ffmpeg -headers "Referer: https://iclasscloud.cretech.cn/" \
+                 -user_agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" \
+                 -i "${{ github.event.inputs.live_url }}" \
+                 -c copy \
+                 -y \
+                 "./backups/${FINAL_NAME}.ts"
+        continue-on-error: false
+      
+      - name: 获取文件大小
+        id: filesize
+        run: |
+          FILE_SIZE=$(du -h ./backups/*.ts | cut -f1)
+          echo "size=$FILE_SIZE" >> $GITHUB_OUTPUT
+      
+      - name: 创建Release
+        id: create_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || format('backup-{0}', github.run_number) }}
+          name: 直播备份 - ${{ steps.download.outputs.final_name }}
+          body: |
+            ## 📹 直播备份
+            
+            - **备份时间**: ${{ github.event.repository.updated_at }}
+            - **文件大小**: ${{ steps.filesize.outputs.size }}
+            - **备份名称**: ${{ steps.download.outputs.final_name }}
+            - **触发方式**: 手动触发
+            
+            > 💡 下载后可直接用播放器打开，如需MP4格式可使用格式工厂转换。
+          draft: false
+          prerelease: false
+          files: |
+            ./backups/*.ts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: 清理临时文件
+        run: rm -rf ./backups
